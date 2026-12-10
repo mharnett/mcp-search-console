@@ -114,10 +114,8 @@ jobs:
       # every end-user's auth flow would then error with "set GOOGLE_CLIENT_ID
       # in your environment", breaking the install flow.
       #
-      # Canonical publish path is scripts/release.sh running locally on Mac with
-      # Keychain-sourced secrets. This CI workflow is a fallback only; configure
-      # secrets on the npm-publish environment (Settings > Environments >
-      # npm-publish) before triggering a Release-based publish.
+      # Configure these secrets on the npm-publish environment (Settings >
+      # Environments > npm-publish) before triggering a publish.
       - name: Verify embedded secrets are configured
         env:
           EMBEDDED_CLIENT_ID: ${{ secrets.EMBEDDED_CLIENT_ID }}
@@ -128,8 +126,7 @@ jobs:
           [ -z "$EMBEDDED_CLIENT_SECRET" ] && missing+=("EMBEDDED_CLIENT_SECRET")
           if [ ${#missing[@]} -gt 0 ]; then
             echo "::error::Cannot publish: missing GitHub repo secrets: ${missing[*]}"
-            echo "Either add these secrets under Settings > Secrets and variables > Actions,"
-            echo "or publish locally via scripts/release.sh instead of through this workflow."
+            echo "Add these secrets on the npm-publish environment (Settings > Environments)."
             exit 1
           fi
           echo "All embedded secrets present."
@@ -146,3 +143,18 @@ jobs:
       # package has a matching Trusted Publisher registered on npmjs.com
       # (owner: mharnett, repo: mcp-search-console, workflow: publish.yml).
       - run: npm publish --provenance --access public
+
+      # On failure, show which registry request npm made and how it answered,
+      # so an E404/E401 says whether the OIDC token exchange or the PUT failed.
+      # Only request lines are printed (method, URL, status, timing) and any
+      # bearer/npm_ token is masked; the full debug log is not uploaded,
+      # because this repo's logs are public.
+      - name: Show npm registry requests (failure only)
+        if: failure()
+        run: |
+          shopt -s nullglob
+          for f in "$HOME"/.npm/_logs/*-debug-*.log; do
+            echo "== $f"
+            grep -E "http fetch|oidc|OIDC|trusted|provenance" "$f" \
+              | sed -E 's/(Bearer|npm_)[A-Za-z0-9._~+\/=-]+/\1***/g' || true
+          done
