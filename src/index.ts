@@ -1,11 +1,7 @@
 #!/usr/bin/env node
 
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import {
-  CallToolRequestSchema,
-  ListToolsRequestSchema,
-} from "@modelcontextprotocol/sdk/types.js";
+import { Server } from "@modelcontextprotocol/server";
+import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { readFileSync, existsSync } from "fs";
 import { join, dirname, resolve, isAbsolute } from "path";
 import { fileURLToPath } from "url";
@@ -476,28 +472,31 @@ class GscManager {
 let config: Config;
 let gscManager: GscManager;
 
-const server = new Server(
-  {
-    name: __cliPkg.name,
-    version: __cliPkg.version,
-  },
-  {
-    capabilities: {
-      tools: {},
+// One Server with the tools/list and tools/call handlers. serveStdio() calls it
+// once per connection (main()).
+function buildServer(): Server {
+  const server = new Server(
+    {
+      name: __cliPkg.name,
+      version: __cliPkg.version,
     },
-  }
-);
-
-server.setRequestHandler(ListToolsRequestSchema, async () => {
-  return { tools };
-});
+    {
+      capabilities: {
+        tools: {},
+      },
+    }
+  );
+  server.setRequestHandler("tools/list", async () => ({ tools }));
+  server.setRequestHandler("tools/call", callTool);
+  return server;
+}
 
 // Settles when the startup auth check has finished, pass or fail. It never
 // rejects. Tool calls wait for it, so none runs ahead of the check;
 // initialize and tools/list do not.
 let startupCheckSettled: Promise<void> = Promise.resolve();
 
-server.setRequestHandler(CallToolRequestSchema, async (request) => {
+async function callTool(request: { params: { name: string; arguments?: Record<string, unknown> } }) {
   const { name, arguments: args } = request.params;
   await startupCheckSettled;
 
@@ -509,7 +508,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         if (!client) {
           return {
             content: [{
-              type: "text",
+              type: "text" as const,
               text: JSON.stringify({
                 error: "No client found for working directory",
                 working_directory: cwd,
@@ -524,7 +523,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         }
         return {
           content: [{
-            type: "text",
+            type: "text" as const,
             text: JSON.stringify({
               client_name: client.name,
               site_url: client.site_url,
@@ -538,7 +537,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const result = await gscManager.listSites();
         return {
           content: [{
-            type: "text",
+            type: "text" as const,
             text: JSON.stringify(safeResponse(result, "listSites"), null, 2),
           }],
         };
@@ -563,7 +562,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
         return {
           content: [{
-            type: "text",
+            type: "text" as const,
             text: JSON.stringify(safeResponse(result, "searchAnalytics"), null, 2),
           }],
         };
@@ -576,7 +575,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         );
         return {
           content: [{
-            type: "text",
+            type: "text" as const,
             text: JSON.stringify(result, null, 2),
           }],
         };
@@ -612,12 +611,12 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     return {
       isError: true,
       content: [{
-        type: "text",
+        type: "text" as const,
         text: JSON.stringify(safeErrorResponse, null, 2),
       }],
     };
   }
-});
+}
 
 /** Runs the startup check and logs a failure. A failure never stops the server. */
 async function checkAuthAtStartup(): Promise<void> {
@@ -637,11 +636,12 @@ async function main() {
   config = loadConfig();
   gscManager = new GscManager(config);
 
-  const transport = new StdioServerTransport();
   // Not awaited, so a slow check cannot hold initialize. Assigned before
-  // connect, so no tool call can arrive ahead of it.
+  // serving, so no tool call can arrive ahead of it.
   startupCheckSettled = checkAuthAtStartup();
-  await server.connect(transport);
+  // serveStdio answers both eras: a 2025 client's initialize and a 2026-07-28
+  // client's server/discover. server.connect() alone serves 2025 clients only.
+  serveStdio(buildServer);
   console.error("[startup] MCP GSC server running");
 }
 
