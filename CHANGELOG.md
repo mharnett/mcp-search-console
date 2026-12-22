@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/mharnett/mcp-search-console/compare/mcp-google-gsc-v1.2.3...mcp-google-gsc-v2.0.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* requires Node 20 or later.
+
+### Features
+
+* move to MCP TypeScript SDK v2 (@modelcontextprotocol/server 2.6) and zod 4 ([#35](https://github.com/mharnett/mcp-search-console/issues/35)) ([c39fec1](https://github.com/mharnett/mcp-search-console/commit/c39fec138848fc01b35648227976428f3fd45e05))
+
 ## [1.2.3](https://github.com/mharnett/mcp-search-console/compare/mcp-google-gsc-v1.2.2...mcp-google-gsc-v1.2.3) (2026-11-26)
 
 
