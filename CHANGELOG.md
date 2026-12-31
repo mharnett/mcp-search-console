@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.0.0](https://github.com/mharnett/mcp-search-console/compare/mcp-google-gsc-v2.0.0...mcp-google-gsc-v3.0.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* the package no longer carries an OAuth client. Set GOOGLE_GSC_CLIENT_ID and GOOGLE_GSC_CLIENT_SECRET to your own Google Cloud Desktop client and sign in again, or use a service account.
+
+### Features
+
+* remove the built-in OAuth client; users bring their own ([#38](https://github.com/mharnett/mcp-search-console/issues/38)) ([f479722](https://github.com/mharnett/mcp-search-console/commit/f4797227664bf1609f8be3fc8a2cd315392ebd80))
+
 ## [2.0.0](https://github.com/mharnett/mcp-search-console/compare/mcp-google-gsc-v1.2.3...mcp-google-gsc-v2.0.0) (2026-12-22)
 
 
