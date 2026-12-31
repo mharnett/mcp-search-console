@@ -34,6 +34,7 @@
     "auth": "node dist/auth-cli.js",
     "pretest": "npm run build",
     "test": "vitest run",
+    "prepublishOnly": "node scripts/check-no-embedded-client.mjs",
     "smoke": "scripts/healthcheck.sh"
   },
   "author": "drak-marketing",

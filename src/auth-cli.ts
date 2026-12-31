@@ -18,7 +18,6 @@ import { fileURLToPath } from "url";
 import promptsImport from "prompts";
 import { URL } from "url";
 import { writeStoredCredentials, credentialsFilePath, CREDENTIALS_FILE_VERSION, type StoredCredentials } from "./credentials.js";
-import { EMBEDDED_CLIENT_ID, EMBEDDED_CLIENT_SECRET } from "./embedded-secrets.js";
 import { classifyError, GscAuthError } from "./errors.js";
 import { findFreeLoopbackPort, openBrowser } from "./platform.js";
 import { loadOAuthScopeFromFile } from "./oauthScope.js";
@@ -28,6 +27,7 @@ import {
   buildLoopbackRedirectUri,
 } from "./pkce.js";
 import { logger, withResilience } from "./resilience.js";
+import { AUTH_COMMAND, ownOAuthClientSetupMessage } from "./setupInstructions.js";
 
 const prompts = (promptsImport as unknown as { default?: typeof promptsImport }).default ?? promptsImport;
 
@@ -71,8 +71,10 @@ function printHelp(): void {
       "mcp-gsc-auth -- authorize Claude to access your Google Search Console data",
       "",
       "Usage:",
-      "  npx mcp-gsc-auth",
-      "  npx mcp-gsc-auth --site-url https://example.com/",
+      `  ${AUTH_COMMAND}`,
+      `  ${AUTH_COMMAND} --site-url https://example.com/`,
+      "",
+      "Needs your own OAuth client in GOOGLE_GSC_CLIENT_ID and GOOGLE_GSC_CLIENT_SECRET.",
       "",
       "Options:",
       "  --site-url <url>   Skip the site picker and use this property directly",
@@ -339,14 +341,14 @@ export async function run(argv: string[] = process.argv.slice(2)): Promise<void>
     return;
   }
 
-  const clientId = process.env.GOOGLE_GSC_CLIENT_ID?.trim() || EMBEDDED_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_GSC_CLIENT_SECRET?.trim() || EMBEDDED_CLIENT_SECRET;
+  const clientId = process.env.GOOGLE_GSC_CLIENT_ID?.trim() || "";
+  const clientSecret = process.env.GOOGLE_GSC_CLIENT_SECRET?.trim() || "";
 
   if (!clientId || !clientSecret) {
-    process.stderr.write(
-      "This build of mcp-gsc was published without embedded OAuth credentials.\n" +
-        "Set GOOGLE_GSC_CLIENT_ID and GOOGLE_GSC_CLIENT_SECRET in your environment.\n",
-    );
+    const missing: string[] = [];
+    if (!clientId) missing.push("GOOGLE_GSC_CLIENT_ID");
+    if (!clientSecret) missing.push("GOOGLE_GSC_CLIENT_SECRET");
+    process.stderr.write(`${ownOAuthClientSetupMessage(missing)}\n`);
     process.exit(2);
   }
 

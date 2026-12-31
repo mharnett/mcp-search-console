@@ -4,14 +4,15 @@
 // Priority order:
 //   1. config.json + service account (existing multi-client setups)
 //   2. GOOGLE_GSC_* env vars (explicit override)
-//   3. Per-user OAuth credentials file (written by mcp-gsc-auth)
-//   4. EMBEDDED_* constants (client_id, client_secret from build-time)
+//   3. Per-user OAuth credentials file (written by mcp-gsc-auth): refresh token
+//      and sites only. The OAuth client always comes from GOOGLE_GSC_CLIENT_ID /
+//      GOOGLE_GSC_CLIENT_SECRET; the package has no built-in one.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync } from "fs";
 import path from "path";
-import { EMBEDDED_CLIENT_ID, EMBEDDED_CLIENT_SECRET } from "./embedded-secrets.js";
 import { configDir, credentialsFilePath } from "./platform.js";
 import { logger } from "./resilience.js";
+import { AUTH_COMMAND, ownOAuthClientSetupMessage } from "./setupInstructions.js";
 
 export const CREDENTIALS_FILE_VERSION = 1;
 
@@ -82,8 +83,8 @@ export function writeStoredCredentials(
 export function resolveOAuthCredentials(
   credsFilePath: string = credentialsFilePath,
 ): ResolvedOAuthCredentials {
-  const client_id = envTrimmed("GOOGLE_GSC_CLIENT_ID") || EMBEDDED_CLIENT_ID;
-  const client_secret = envTrimmed("GOOGLE_GSC_CLIENT_SECRET") || EMBEDDED_CLIENT_SECRET;
+  const client_id = envTrimmed("GOOGLE_GSC_CLIENT_ID");
+  const client_secret = envTrimmed("GOOGLE_GSC_CLIENT_SECRET");
 
   const stored = readStoredCredentials(credsFilePath);
   const envRefresh = envTrimmed("GOOGLE_GSC_REFRESH_TOKEN");
@@ -96,13 +97,15 @@ export function resolveOAuthCredentials(
   const source: ResolvedOAuthCredentials["source"] =
     envRefresh && stored ? "mixed" : envRefresh ? "env" : stored ? "file" : "env";
 
-  const missing: string[] = [];
-  if (!client_id) missing.push("client_id");
-  if (!client_secret) missing.push("client_secret");
-  if (!refresh_token) missing.push("refresh_token");
+  const missingClient: string[] = [];
+  if (!client_id) missingClient.push("GOOGLE_GSC_CLIENT_ID");
+  if (!client_secret) missingClient.push("GOOGLE_GSC_CLIENT_SECRET");
+  if (missingClient.length > 0) {
+    throw new Error(ownOAuthClientSetupMessage(missingClient));
+  }
 
-  if (missing.length > 0) {
-    throw new Error(buildMissingCredentialsMessage(missing, Boolean(stored), credsFilePath));
+  if (!refresh_token) {
+    throw new Error(buildMissingCredentialsMessage(["refresh_token"], Boolean(stored), credsFilePath));
   }
 
   return { client_id, client_secret, refresh_token, site_urls, primary_site_url, source };
@@ -113,12 +116,11 @@ function buildMissingCredentialsMessage(
   hasFile: boolean,
   credsFilePath: string = credentialsFilePath,
 ): string {
-  const runAuth = "npx mcp-gsc-auth";
   const lines: string[] = [
     `Missing GSC OAuth credentials: ${missing.join(", ")}.`,
     ``,
     `To get started, run:`,
-    `    ${runAuth}`,
+    `    ${AUTH_COMMAND}`,
     ``,
     `This will open your browser, walk you through Google sign-in, let you pick which`,
     `Search Console property to use, and save the result to:`,

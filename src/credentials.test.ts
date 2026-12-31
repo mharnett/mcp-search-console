@@ -39,7 +39,7 @@ beforeEach(() => {
   tmp = mkdtempSync(join(tmpdir(), "gsc-creds-"));
   savedEnv = {};
   for (const k of OAUTH_ENV) savedEnv[k] = process.env[k];
-  // Provide client id/secret via env (build has no embedded secrets), and make
+  // Provide client id/secret via env (the package has no built-in client), and make
   // sure no env refresh token leaks in so the FILE is the only token source.
   process.env.GOOGLE_GSC_CLIENT_ID = "test-client-id";
   process.env.GOOGLE_GSC_CLIENT_SECRET = "test-client-secret";

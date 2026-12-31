@@ -17,7 +17,7 @@ import {
 import { resolveOAuthCredentials, credentialsFilePath } from "./credentials.js";
 import { loadOAuthScopeFromFile } from "./oauthScope.js";
 import { selectAuthMode, type AuthModeSelection } from "./authMode.js";
-import { EMBEDDED_CLIENT_ID, EMBEDDED_CLIENT_SECRET } from "./embedded-secrets.js";
+import { AUTH_COMMAND, SETUP_URL } from "./setupInstructions.js";
 import { tools } from "./tools.js";
 import { isMainModule, runMain } from "./entry-point.js";
 import { withResilience, safeResponse, logger } from "./resilience.js";
@@ -274,9 +274,11 @@ class GscManager {
       // of an incidental resolve() throw or a silent machine-local SA default.
       const msg =
         "No GSC credentials configured. Choose one auth mode:\n" +
-        "  - User OAuth: run `npx mcp-gsc-auth` (or `node get-refresh-token.cjs`) to mint " +
-        "a refresh token, then set GOOGLE_GSC_CLIENT_ID / GOOGLE_GSC_CLIENT_SECRET / GOOGLE_GSC_REFRESH_TOKEN.\n" +
-        "  - Service account: set GOOGLE_APPLICATION_CREDENTIALS to a JSON key file path.";
+        "  - User OAuth: create your own Google Cloud OAuth client (Desktop app), set GOOGLE_GSC_CLIENT_ID / " +
+        `GOOGLE_GSC_CLIENT_SECRET, then run \`${AUTH_COMMAND}\` (or \`node get-refresh-token.cjs\` and set ` +
+        "GOOGLE_GSC_REFRESH_TOKEN).\n" +
+        "  - Service account: set GOOGLE_APPLICATION_CREDENTIALS to a JSON key file path.\n" +
+        `Full guide: ${SETUP_URL}`;
       console.error(`[STARTUP ERROR] ${msg}`);
       throw new GscAuthError(msg);
     }
@@ -596,7 +598,7 @@ async function callTool(request: { params: { name: string; arguments?: Record<st
     };
 
     if (error instanceof GscAuthError) {
-      response.action_required = "Check credentials (service account or OAuth) and Search Console permissions. If using OAuth, re-run: npx mcp-gsc-auth";
+      response.action_required = `Check credentials (service account or OAuth) and Search Console permissions. If using OAuth, re-run: ${AUTH_COMMAND}`;
     } else if (error instanceof GscRateLimitError) {
       response.retry_after_ms = error.retryAfterMs;
       response.action_required = `Rate limited. Retry after ${Math.ceil(error.retryAfterMs / 1000)} seconds.`;
