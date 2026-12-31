@@ -111,7 +111,11 @@ Use this if you want to authorize with your own Google login (the account that h
 
 The server reads `GOOGLE_GSC_CLIENT_ID`, `GOOGLE_GSC_CLIENT_SECRET`, and `GOOGLE_GSC_REFRESH_TOKEN` from the environment at runtime.
 
-Alternatively, run the guided helper `npx mcp-gsc-auth`, which performs the same PKCE OAuth flow, lets you pick a default Search Console property, and writes the result to a per-user credentials file.
+Alternatively, with the same two client variables set, run the guided helper `npx -p mcp-google-gsc mcp-gsc-auth` instead of steps 3 and 4. It performs the same PKCE OAuth flow, lets you pick a default Search Console property, and writes the result to a per-user credentials file.
+
+#### Upgrading from 2.x
+
+Versions up to 2.0.0 carried a built-in OAuth client, so `mcp-gsc-auth` worked without one of your own. 3.0.0 removes it, and the client in the old versions is being retired, so sign-ins made with it will stop working on every version. If you never set `GOOGLE_GSC_CLIENT_ID` and `GOOGLE_GSC_CLIENT_SECRET`, follow steps 1 and 2 above, then sign in again: a refresh token only works with the client that issued it. Service-account setups and setups that already use their own client need no change.
 
 ### Mode B: Service Account (recommended for unattended / server use)
 

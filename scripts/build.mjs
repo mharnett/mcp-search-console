@@ -33,29 +33,7 @@ function walkTs(dir) {
 
 const entryPoints = walkTs(SRC);
 
-// 3. Build-time secret injection
-function defineFromEnv(key) {
-  const val = process.env[key] || "";
-  return JSON.stringify(val);
-}
-
-const define = {
-  "process.env.EMBEDDED_CLIENT_ID": defineFromEnv("EMBEDDED_CLIENT_ID"),
-  "process.env.EMBEDDED_CLIENT_SECRET": defineFromEnv("EMBEDDED_CLIENT_SECRET"),
-};
-
-const missingEmbedded = Object.entries(define)
-  .filter(([, v]) => v === '""')
-  .map(([k]) => k.replace("process.env.", ""));
-
-if (missingEmbedded.length > 0) {
-  process.stderr.write(
-    `Warning: Build-time secrets missing: ${missingEmbedded.join(", ")}\n` +
-      `End users will need to set GOOGLE_GSC_* env vars themselves.\n`,
-  );
-}
-
-// 4. esbuild
+// 3. esbuild
 await build({
   entryPoints,
   outdir: OUT,
@@ -66,15 +44,14 @@ await build({
   bundle: false,
   sourcemap: true,
   logLevel: "info",
-  define,
 });
 
-// 5. .d.ts via tsc
+// 4. .d.ts via tsc
 execSync("tsc --emitDeclarationOnly --declaration --outDir dist", {
   stdio: "inherit",
 });
 
-// 6. Build-info
+// 5. Build-info
 let sha = "unknown";
 try {
   sha = execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] })
@@ -85,10 +62,10 @@ try {
 writeFileSync(
   join(OUT, "build-info.json"),
   JSON.stringify(
-    { sha, builtAt: new Date().toISOString(), embeddedSecrets: missingEmbedded.length === 0 },
+    { sha, builtAt: new Date().toISOString() },
     null,
     2,
   ),
 );
 
-process.stdout.write(`Build complete (${entryPoints.length} files, sha=${sha}, embedded=${missingEmbedded.length === 0})\n`);
+process.stdout.write(`Build complete (${entryPoints.length} files, sha=${sha})\n`);

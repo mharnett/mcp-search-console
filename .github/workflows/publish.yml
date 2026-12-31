@@ -109,35 +109,11 @@ jobs:
 
       - run: npm ci
 
-      # Fail fast if embedded secrets are missing. Without this guard, the build
-      # would silently succeed and publish an empty-secrets package to npm —
-      # every end-user's auth flow would then error with "set GOOGLE_CLIENT_ID
-      # in your environment", breaking the install flow.
+      - run: npm run build
+
+      # npm runs prepublishOnly (scripts/check-no-embedded-client.mjs) first: it
+      # refuses to publish a package that carries an OAuth client.
       #
-      # Configure these secrets on the npm-publish environment (Settings >
-      # Environments > npm-publish) before triggering a publish.
-      - name: Verify embedded secrets are configured
-        env:
-          EMBEDDED_CLIENT_ID: ${{ secrets.EMBEDDED_CLIENT_ID }}
-          EMBEDDED_CLIENT_SECRET: ${{ secrets.EMBEDDED_CLIENT_SECRET }}
-        run: |
-          missing=()
-          [ -z "$EMBEDDED_CLIENT_ID" ] && missing+=("EMBEDDED_CLIENT_ID")
-          [ -z "$EMBEDDED_CLIENT_SECRET" ] && missing+=("EMBEDDED_CLIENT_SECRET")
-          if [ ${#missing[@]} -gt 0 ]; then
-            echo "::error::Cannot publish: missing GitHub repo secrets: ${missing[*]}"
-            echo "Add these secrets on the npm-publish environment (Settings > Environments)."
-            exit 1
-          fi
-          echo "All embedded secrets present."
-
-      - name: Build with embedded OAuth credentials
-        # scripts/build.mjs reads EMBEDDED_* from env at build time via esbuild --define.
-        run: npm run build
-        env:
-          EMBEDDED_CLIENT_ID: ${{ secrets.EMBEDDED_CLIENT_ID }}
-          EMBEDDED_CLIENT_SECRET: ${{ secrets.EMBEDDED_CLIENT_SECRET }}
-
       # Trusted Publishing: npm CLI authenticates via the OIDC token granted
       # by `id-token: write` above. No NPM_TOKEN required as long as the
       # package has a matching Trusted Publisher registered on npmjs.com
